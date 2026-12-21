@@ -51,6 +51,7 @@ ODDS_REGIONS = os.environ.get("ODDS_REGIONS") or "eu"
 ODDS_MARKETS = os.environ.get("ODDS_MARKETS") or "h2h"   # "h2h,totals" avec un plan payant
 MAX_PREDICTIONS = int(os.environ.get("MAX_PREDICTIONS") or 40)  # API-Football gratuit : 100 req/jour
 TENNIS = (os.environ.get("TENNIS") or "1") != "0"
+MAX_INJURIES = int(os.environ.get("MAX_INJURIES") or 15)
 AF_ODDS = (os.environ.get("AF_ODDS") or "1") != "0"   # cotes via API-Football (utile sans clé The Odds API)
 
 ODDS_BASE = "https://api.the-odds-api.com/v4"
@@ -308,10 +309,10 @@ def af_fetch(session, key, warnings, prev=None):
                 break
 
     # blessés / suspendus : 20 matchs par requête
-    ids = [] if (afternoon and prev_af) else list(out)
-    for i in range(0, len(ids), 20):
+    ids = [] if (afternoon and prev_af) else list(out)[:MAX_INJURIES]
+    for fid in ids:  # le plan gratuit refuse le paramètre « ids » : une requête par match
         try:
-            res = af_get(session, key, "injuries", {"ids": "-".join(map(str, ids[i:i + 20]))}, warnings, counter)
+            res = af_get(session, key, "injuries", {"fixture": fid}, warnings, counter)
         except Exception as e:
             warnings.append(f"API-Football : absents indisponibles ({e}).")
             break
@@ -459,7 +460,7 @@ def main():
         s = requests.Session()
         warnings = []
         if not ok:
-            warnings.append("Pas de clé The Odds API : cotes de football via API-Football uniquement, pas de tennis.")
+            warnings.append("Clé The Odds API manquante (secret ODDS_API_KEY) : sans elle, pas de cotes ni de meilleurs coups. Le plan gratuit d'API-Football ne donne pas les cotes.")
         if not fk:
             warnings.append("Secret API_FOOTBALL_KEY manquant : pas de forme ni de prédictions.")
         odds_events, left = odds_fetch(s, ok, warnings) if ok else ([], None)
