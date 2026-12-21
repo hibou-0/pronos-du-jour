@@ -42,7 +42,7 @@ header .sub{color:#cfe8d8;font-size:13px}
 .t1{background:#2fbf6a;color:#052}.t2{background:#f2b84b;color:#331}.t3{background:#ff7a6b;color:#300}.ag{background:#111;color:var(--ball)}
 </style>
 <header><div class="wrap">
-  <div class="top"><div><h1>Pronos du jour</h1><div class="sub" id="upd">Chargement…</div></div><button class="gear" id="opens">Réglages</button></div>
+  <div class="top"><div><h1>Pronos</h1><div class="sub" id="upd">Chargement…</div></div><button class="gear" id="opens">Réglages</button></div>
   <div id="warns" style="margin-top:12px;color:var(--ink)"></div>
   <div class="hero" id="hero"><small>MEILLEUR COUP</small><h2>Chargement des matchs…</h2></div>
 </div></header>
@@ -93,7 +93,7 @@ th:first-child,td:first-child{text-align:left}
 td.best{color:var(--green);font-weight:700}
 </style>
   <div class="bar">
-    <div class="tabs" id="days"><button data-d="0" class="on">Aujourd'hui</button><button data-d="1">Demain</button></div>
+    <div class="tabs" id="days"></div>
     <div class="chips" id="chips"></div>
     <label class="vt"><input type="checkbox" id="onlyv"> Seulement les matchs avec un value bet</label>
   </div>
@@ -146,7 +146,7 @@ const eur=n=>(n<0?'−':'')+Math.abs(n).toFixed(2).replace('.',',')+' €';
 const pc=n=>Math.round(n*100)+' %';
 const odd=o=>o.toFixed(2).replace('.',',');
 const LS='pronos-reglages-v1';
-let S={bank:100,kelly:.25,edge:.03,books:[]},D=null,day=0,league='Tout';
+let S={bank:100,kelly:.25,edge:.03,books:[]},D=null,day='',league='Tout';
 try{S={...S,...JSON.parse(localStorage.getItem(LS)||'{}')}}catch(e){}
 
 const dayKey=d=>d.toLocaleDateString('fr-CA',{timeZone:'Europe/Paris'});
@@ -211,15 +211,20 @@ function details(ev){const a=ev.af||{},o=[];
   o.push('<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Bookmaker</th>'+outs.map(x=>'<th>'+(x==='home'?'1':x==='draw'?'N':'2')+'</th>').join('')+'</tr></thead><tbody>'+bk.sort((a,b)=>allowed(b[0])-allowed(a[0])).map(([k,b])=>'<tr'+(allowed(k)?'':' style="opacity:.5"')+'><td>'+esc(b.t)+'</td>'+outs.map((x,i)=>'<td class="'+(allowed(k)&&b.h2h[x]===mx[i]?'best':'')+'">'+(b.h2h[x]?odd(b.h2h[x]):'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>')}
  return o.length?'<details><summary>Stats, absents et toutes les cotes</summary>'+o.join('')+'</details>':''}
 
+function renderDays(){const keys=[...new Set((D?.events||[]).filter(future).map(e=>dayKey(new Date(e.start))))].sort();
+ if(!keys.includes(day))day=keys[0]||'';const t0=dayKey(new Date()),t1=dayKey(new Date(Date.now()+864e5));
+ const lab=k=>k===t0?'Aujourd’hui':k===t1?'Demain':new Date(k+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'});
+ $('#days').innerHTML=keys.map(k=>'<button data-d="'+esc(k)+'" class="'+(k===day?'on':'')+'">'+esc(lab(k))+'</button>').join('');
+ $('#days').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{day=b.dataset.d;league='Tout';renderDays();renderList()}))}
 function renderList(){
- const target=new Date(Date.now()+day*864e5),dk=dayKey(target);
+ const dk=day;
  let evs=(D?.events||[]).filter(e=>dayKey(new Date(e.start))===dk&&future(e));
  chips(evs);
  if(league!=='Tout')evs=evs.filter(e=>e.league===league);
  if($('#onlyv').checked)evs=evs.filter(ev=>['h2h','ou25'].some(mk=>(market(ev,mk)||[]).some(x=>x.n>=4&&x.edge!=null&&x.edge>=S.edge&&x.edge<=.25)));
  $('#list').innerHTML=evs.length?evs.map(ev=>{const a=ev.af||{};return '<div class="card mt"><div class="hd"><span>'+esc(when(ev))+'</span><span>'+esc(ev.league)+'</span></div>'+
   '<div class="tm"><span>'+esc(ev.home)+'</span>'+formHtml(a.th?.form)+'</div><div class="tm"><span>'+esc(ev.away)+'</span>'+formHtml(a.ta?.form)+'</div>'+
-  (Object.keys(ev.books||{}).length?cells(ev,'h2h')+cells(ev,'ou25'):'<p class="note" style="margin:8px 0 0">Pas encore de cotes pour ce match.</p>')+details(ev)+'</div>'}).join(''):'<p class="note">Aucun match à afficher pour ce jour'+(league!=='Tout'?' dans ce championnat':'')+'.</p>';
+  (Object.keys(ev.books||{}).length?cells(ev,'h2h')+cells(ev,'ou25'):'<p class="note" style="margin:8px 0 0">Pas encore de cotes pour ce match.</p>')+details(ev)+'</div>'}).join(''):'<p class="note">'+(dk?'Aucun match à afficher pour ce jour'+(league!=='Tout'?' dans ce championnat':'')+'.':'Aucun match des championnats suivis dans les prochains jours (trêve ?).')+'</p>';
 }
 
 function renderHead(){if(!D)return;const u=new Date(D.updated),h=(Date.now()-u)/36e5;
@@ -230,7 +235,7 @@ function renderHead(){if(!D)return;const u=new Date(D.updated),h=(Date.now()-u)/
  $('#warns').innerHTML=w.map(x=>'<div class="msg">'+x+'</div>').join('');
  $('#credits').textContent=D.credits_left!=null?'Crédits de cotes restants ce mois-ci : '+Math.round(D.credits_left)+'.':''}
 
-function renderAll(){renderHead();renderTop();renderList()}
+function renderAll(){renderHead();renderTop();renderDays();renderList()}
 
 /* réglages */
 function openS(){$('#s-bank').value=String(S.bank).replace('.',',');$('#s-kelly').value=String(S.kelly);$('#s-edge').value=String(S.edge);
@@ -240,7 +245,7 @@ function openS(){$('#s-bank').value=String(S.bank).replace('.',',');$('#s-kelly'
 $('#opens').addEventListener('click',openS);
 $('#save').addEventListener('click',()=>{const b=num($('#s-bank').value);if(b>0)S.bank=b;S.kelly=num($('#s-kelly').value)||.25;S.edge=num($('#s-edge').value)||.03;
  S.books=[...$('#bks').querySelectorAll('input:checked')].map(i=>i.value);try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}$('#dlg').close();renderAll()});
-$('#days').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{day=+b.dataset.d;$('#days').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));league='Tout';renderList()}));
+
 $('#onlyv').addEventListener('change',renderList);
 
 fetch('data.json?t='+Date.now()).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{D=d;renderAll()})

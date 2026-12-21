@@ -34,7 +34,19 @@ LEAGUES = [
     ("Ligue des champions", 2, "soccer_uefa_champs_league"),
     ("Ligue Europa", 3, "soccer_uefa_europa_league"),
     ("Ligue 2", 62, "soccer_france_ligue_two"),
+    ("Championship", 40, "soccer_efl_champ"),
+    ("FA Cup", 45, "soccer_fa_cup"),
+    ("Coupe de France", 66, None),
+    ("Copa del Rey", 143, None),
+    ("Coupe d'Italie", 137, None),
+    ("Coupe d'Allemagne", 81, None),
+    ("Liga Portugal", 94, "soccer_portugal_primeira_liga"),
+    ("Eredivisie", 88, "soccer_netherlands_eredivisie"),
+    ("Belgique", 144, "soccer_belgium_first_div"),
+    ("Turquie", 203, "soccer_turkey_super_league"),
+    ("Arabie saoudite", 307, "soccer_saudi_arabia_pro_league"),
 ]
+DAYS = int(os.environ.get("DAYS") or 4)   # aujourd'hui + 3 jours
 ODDS_REGIONS = os.environ.get("ODDS_REGIONS") or "eu"
 ODDS_MARKETS = os.environ.get("ODDS_MARKETS") or "h2h"   # "h2h,totals" avec un plan payant
 MAX_PREDICTIONS = int(os.environ.get("MAX_PREDICTIONS") or 40)  # API-Football gratuit : 100 req/jour
@@ -70,7 +82,7 @@ def iso(dt):
 def window():
     """De maintenant jusqu'à la fin de demain (heure de Paris)."""
     now = datetime.now(timezone.utc)
-    end_local = datetime.now(PARIS).replace(hour=23, minute=59, second=0, microsecond=0) + timedelta(days=1)
+    end_local = datetime.now(PARIS).replace(hour=23, minute=59, second=0, microsecond=0) + timedelta(days=DAYS - 1)
     return now, end_local.astimezone(timezone.utc)
 
 
@@ -94,7 +106,7 @@ def odds_fetch(session, key, warnings):
         warnings.append(f"The Odds API : impossible de lire la liste des sports ({e}). Vérifie le secret ODDS_API_KEY.")
         return [], None
     for name, _, sk in LEAGUES:
-        if sk in active:
+        if sk and sk in active:
             sports.append((sk, name, "foot"))
     if TENNIS:
         for sk, s in active.items():
@@ -191,7 +203,7 @@ def af_fetch(session, key, warnings, prev=None):
     fixtures = []
     today = datetime.now(PARIS).date()
     try:
-        for d in (today, today + timedelta(days=1)):
+        for d in (today + timedelta(days=i) for i in range(DAYS)):
             for f in af_get(session, key, "fixtures", {"date": d.isoformat(), "timezone": "Europe/Paris"}, warnings, counter):
                 if f["league"]["id"] in league_ids and f["fixture"]["status"]["short"] in ("NS", "TBD"):
                     fixtures.append(f)
