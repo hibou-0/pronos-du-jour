@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: "47 6 * * *"    # vers 7h47 heure de Paris
     - cron: "17 15 * * *"   # vers 16h17 (sauté si le quota de cotes est serré)
+  push:
+    branches: [main]
+    paths: ["scripts/**", ".github/workflows/**"]   # se relance quand le robot est modifié
   workflow_dispatch: {}      # bouton « Run workflow » pour actualiser à la main
 
 permissions:
