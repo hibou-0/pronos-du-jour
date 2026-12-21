@@ -1,0 +1,38 @@
+name: Mise à jour des matchs
+
+on:
+  schedule:
+    - cron: "47 6 * * *"    # vers 7h47 heure de Paris
+    - cron: "17 15 * * *"   # vers 16h17 (sauté si le quota de cotes est serré)
+  workflow_dispatch: {}      # bouton « Run workflow » pour actualiser à la main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Récupérer cotes et stats
+        run: python scripts/update.py
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          ODDS_MARKETS: ${{ vars.ODDS_MARKETS }}
+          ODDS_REGIONS: ${{ vars.ODDS_REGIONS }}
+      - name: Enregistrer les données
+        run: |
+          git config user.name "robot-pronos"
+          git config user.email "robot-pronos@users.noreply.github.com"
+          git add docs/data.json
+          git diff --cached --quiet || (git commit -m "Mise à jour des matchs" && git push)
