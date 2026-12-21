@@ -296,7 +296,8 @@ def af_fetch(session, key, warnings, prev=None):
                     if js.get("errors"):
                         raise RuntimeError(js["errors"])
                 except Exception as e:
-                    warnings.append(f"API-Football : cotes indisponibles ({e}).")
+                    if "Free plans" not in str(e):  # plan gratuit : cotes non incluses, déjà signalé
+                        warnings.append(f"API-Football : cotes indisponibles ({e}).")
                     page = 99
                     break
                 total = (js.get("paging") or {}).get("total") or 1
