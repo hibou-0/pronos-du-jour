@@ -202,13 +202,20 @@ def af_fetch(session, key, warnings, prev=None):
     counter = [0]
     fixtures = []
     today = datetime.now(PARIS).date()
-    try:
-        for d in (today + timedelta(days=i) for i in range(DAYS)):
-            for f in af_get(session, key, "fixtures", {"date": d.isoformat(), "timezone": "Europe/Paris"}, warnings, counter):
-                if f["league"]["id"] in league_ids and f["fixture"]["status"]["short"] in ("NS", "TBD"):
-                    fixtures.append(f)
-    except Exception as e:
-        warnings.append(f"API-Football : matchs indisponibles ({e}). La forme et les prédictions ne s'affichent pas ; les cotes restent utilisables.")
+    ok_days = 0
+    for d in (today + timedelta(days=i) for i in range(DAYS)):
+        try:
+            res = af_get(session, key, "fixtures", {"date": d.isoformat(), "timezone": "Europe/Paris"}, warnings, counter)
+        except Exception as e:
+            if "do not have access to this date" in str(e):
+                break  # plan gratuit : seulement jusqu'à demain
+            warnings.append(f"API-Football : matchs du {d.isoformat()} indisponibles ({e}).")
+            continue
+        ok_days += 1
+        for f in res:
+            if f["league"]["id"] in league_ids and f["fixture"]["status"]["short"] in ("NS", "TBD"):
+                fixtures.append(f)
+    if not ok_days:
         return {}, counter[0]
 
     prio = {lid: i for i, (_, lid, _) in enumerate(LEAGUES)}
